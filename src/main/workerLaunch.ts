@@ -1,5 +1,5 @@
 /**
- * How a god-hired worker's spawn request becomes an executable + argv, as a
+ * How a dispatcher-hired worker's spawn request becomes an executable + argv, as a
  * pure function: this exact translation silently killed real workers for days
  * while reporting success, which is what earned it a unit test.
  */
@@ -16,7 +16,7 @@ export interface WorkerLaunch {
 }
 
 export function buildWorkerLaunch(opts: {
-  /** `command` from the spawn request — god authors a full command LINE. */
+  /** `command` from the spawn request — dispatcher authors a full command LINE. */
   requestCommand?: unknown;
   requestProvider?: unknown;
   /** Separate `model` field from the request, if any. */
@@ -43,7 +43,7 @@ export function buildWorkerLaunch(opts: {
   if (autoFlag && !tokenizeCommand(command).includes(tokenizeCommand(autoFlag)[0])) {
     command += ` ${autoFlag}`;
   }
-  // god authors `command` as a full command LINE ("claude --model … --permission-mode …"),
+  // dispatcher authors `command` as a full command LINE ("claude --model … --permission-mode …"),
   // but the PTY layer takes ONE executable name (resolveCommand) plus argv — the
   // unsplit line made node-pty exec a binary literally named like the whole
   // string → ENOENT → the worker died within ~1s of spawning while its request

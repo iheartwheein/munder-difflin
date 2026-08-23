@@ -23,25 +23,25 @@ import { acquireTerminal, resetTerminal, isTerminalAutomationSafe } from '@/comp
 import { canDeliverToAgent, deliverWithAcknowledgement, checkPrecondition } from './queueDelivery';
 import { OFFICE_CAST, DEFAULT_CHARACTER } from '@/scene/office/cast';
 
-const GOD_ID = 'god';
+const DISPATCHER_ID = 'dispatcher';
 /** Accent palette for MAIN-spawned (voice-hired) agents — picked deterministically
  *  from the agent id so the same agent always gets the same colour. Mirrors the
  *  AddAgentModal palette. */
 const SPAWN_ACCENTS = ['coral', 'mint', 'sky', 'lemon', 'lilac', 'peach'] as const;
-const GOD_PTY = `pty-${GOD_ID}`;
+const DISPATCHER_PTY = `pty-${DISPATCHER_ID}`;
 
 const REMOTE_CONTROL_SETTLE_MS = 1500;
 // Provider-agnostic PTY-quiescence idle fallback (#2e). A non-Claude bridge that
 // fires a 'working' event but never its turn-end signal (Stop / session.idle /
 // agent_end) would pin the agent 'working' forever → the idle-only inbox-wake nudge
-// never fires → a god stops draining mail and the floor stalls. So a 'working'
+// never fires → a dispatcher stops draining mail and the floor stalls. So a 'working'
 // agent whose PTY has emitted NOTHING for this window is treated as turn-done and
 // flipped idle. A streaming turn (incl. a long tool) keeps emitting bytes → stays
 // working; only true silence drifts it idle. Hook events still win — a fresh
 // PreToolUse/Stop refreshes status on the next event. Checked on QUIESCE_POLL_MS.
 const QUIESCE_IDLE_MS = 12000;
 const QUIESCE_POLL_MS = 4000;
-// After a god/agent spawn, hold off the inbox-wake + queue-drain typers for this
+// After a dispatcher/agent spawn, hold off the inbox-wake + queue-drain typers for this
 // long while the readiness handshake + provider-specific boot sequence runs.
 const BOOT_GRACE_MS = 35_000;
 // Delay before typing a one-time TUI protocol seed into a fresh worker (3b) —
@@ -69,10 +69,10 @@ function withStandingGoal(agent: Agent, text: string): string {
   return `<goal>\n${goal}\n</goal>\n\n${text}`;
 }
 
-// The first thing Michael (god) is told on a fresh spawn — orient him and put
+// The first thing Dispatcher (dispatcher) is told on a fresh spawn — orient him and put
 // him to work running the floor. Kept terse and action-oriented.
-const INITIAL_GOD_PROMPT = [
-  "You're online as Michael, the orchestrator of the hive. Get oriented, then start running the floor:",
+const INITIAL_DISPATCHER_PROMPT = [
+  "You're online as Dispatcher, the orchestrator of the hive. Get oriented, then start running the floor:",
   '1. Read your memory.md and drain every message in your inbox.',
   '2. Review board.md + tasks.json and the current roster of agents (active vs archived).',
   '3. Check fleet health: read fleet.json in the hive root for every agent\'s live tokens, cost, status, breaker level, and inbox backlog (`claude agents` will NOT show your hive\'s agents). Flag anyone stalled, over-budget, or breaker-armed.',
@@ -162,7 +162,7 @@ function enrichTaskPrompt(text: string): string {
     `ENRICH TASK: ${text}`,
     '',
     '(Identify the relevant project, cd in, gather READ-ONLY context, then send the improved,',
-    'self-contained prompt to Michael via an outbox message with "to":"god". Do not do the task yourself.)'
+    'self-contained prompt to Dispatcher via an outbox message with "to":"dispatcher". Do not do the task yourself.)'
   ].join('\n');
 }
 
@@ -270,7 +270,7 @@ function passesContextPressure(a: Agent, rule: ContextRule): boolean {
 
 /**
  * The renderer-side glue for the hive:
- *   1. spawns the god agent into Michael's room when none is running,
+ *   1. spawns the dispatcher agent into Dispatcher's room when none is running,
  *   2. drives avatar state from real Claude Code hook events, and
  *   3. wakes idle agents that have unread inbox messages so collaboration
  *      doesn't stall while an agent sits at its prompt.
@@ -282,9 +282,9 @@ export function useHive(config: HarnessConfig | null): void {
   // This used to hold one string — the lexicographically largest id in the inbox,
   // read as "the newest". Message ids are usually `<timestamp>-<rand>`, so that
   // held, but an agent may set its own `id` in the outbox JSON and the hive keeps
-  // it verbatim (hive.ts normalize: `partial.id ?? ...`). One such id in god's
+  // it verbatim (hive.ts normalize: `partial.id ?? ...`). One such id in dispatcher's
   // inbox — `dev15-progress-canvas-v4` — sorts above EVERY `2026-*` timestamp and
-  // never drains, so the "newest" id was frozen on it: Michael was nudged once per
+  // never drains, so the "newest" id was frozen on it: Dispatcher was nudged once per
   // app launch and then never again, however much real mail piled up behind it.
   // Tracking the ids we have seen has no such ordering assumption, and it keeps
   // the property the high-water mark was there for: draining removes ids from the
@@ -314,8 +314,8 @@ export function useHive(config: HarnessConfig | null): void {
   const inFlightSends = useRef<Set<string>>(new Set());
   const sendFailures = useRef<Record<string, number>>({});
   // In-flight spawn guard so a re-render / StrictMode double-mount can't spawn
-  // Michael twice (the window between the listPtys check and spawnPty is racy).
-  const godSpawning = useRef(false);
+  // Dispatcher twice (the window between the listPtys check and spawnPty is racy).
+  const dispatcherSpawning = useRef(false);
   // Per-agent timestamp until which auto-typers (inbox-wake #3, queue-drain #4)
   // must leave the agent alone — set while its boot sequence is typing so nothing
   // collides with /remote-control + the orientation prompt.
@@ -329,8 +329,8 @@ export function useHive(config: HarnessConfig | null): void {
   // mid-revive) within REVIVE_DEBOUNCE_MS is skipped. Set BEFORE the async spawn
   // so a re-entrant event can't race a second respawn for the same id.
   const reviving = useRef<Record<string, number>>({});
-  // Reactive so the assistant bootstrap (effect #1b) re-runs once Michael is ready.
-  const godStatus = useStore((s) => s.godStatus);
+  // Reactive so the assistant bootstrap (effect #1b) re-runs once Dispatcher is ready.
+  const dispatcherStatus = useStore((s) => s.dispatcherStatus);
   // Per-pty `lastOutputAt`, refreshed by the quiescence sweep (#2e) and read by
   // the queue drain (#4) so it can tell a terminal parked at its prompt from one
   // mid-turn. Kept here rather than fetched again in #4 — #2e already polls
@@ -354,7 +354,7 @@ export function useHive(config: HarnessConfig | null): void {
       useStore.getState().syncDescriptionsFromRoles(roles);
       const { agents, archivedAgents } = useStore.getState();
       for (const a of [...agents, ...archivedAgents]) {
-        const next = preferredAgentRole(a.description, roles[a.id], !!a.isGod);
+        const next = preferredAgentRole(a.description, roles[a.id], !!a.isDispatcher);
         if (isDurableRole(next) && next !== roles[a.id]) {
           void window.cth.hivePatchAgentRole(a.id, next);
         }
@@ -362,51 +362,51 @@ export function useHive(config: HarnessConfig | null): void {
     }).catch(() => { /* hive not ready yet */ });
   }, [config?.onboardingComplete]);
 
-  // 1) Bootstrap the god agent (source of truth = live PTYs, to dodge restarts).
+  // 1) Bootstrap the dispatcher agent (source of truth = live PTYs, to dodge restarts).
   useEffect(() => {
     if (!config?.onboardingComplete || !config.harnessHome) return;
     let cancelled = false;
-    useStore.getState().setGodStatus('booting');
+    useStore.getState().setDispatcherStatus('booting');
     const t = setTimeout(async () => {
       if (cancelled) return;
       const live = await window.cth.listPtys().catch(() => []);
-      if (live.some((p) => p.id === GOD_PTY)) { // already running — keep restored entry
-        if (!cancelled) useStore.getState().setGodStatus('ready');
+      if (live.some((p) => p.id === DISPATCHER_PTY)) { // already running — keep restored entry
+        if (!cancelled) useStore.getState().setDispatcherStatus('ready');
         return;
       }
       // Synchronous guard (no await between check and set) → exactly one spawn.
-      if (cancelled || godSpawning.current) return;
-      godSpawning.current = true;
-      useStore.getState().removeAgent(GOD_ID); // clear any stale restored entry
+      if (cancelled || dispatcherSpawning.current) return;
+      dispatcherSpawning.current = true;
+      useStore.getState().removeAgent(DISPATCHER_ID); // clear any stale restored entry
 
-      const godProvider = config.godProvider ?? 'claude';
-      const godModel = config.godModel;
-      const command = buildSpawnCommand(config, godModel, godProvider);
+      const dispatcherProvider = config.dispatcherProvider ?? 'claude';
+      const dispatcherModel = config.dispatcherModel;
+      const command = buildSpawnCommand(config, dispatcherModel, dispatcherProvider);
       const [exe, ...args] = tokenizeCommand(command.trim());
       const res = await window.cth.spawnPty({
-        id: GOD_PTY,
+        id: DISPATCHER_PTY,
         cwd: config.harnessHome!,
         command: exe,
-        provider: godProvider,
+        provider: dispatcherProvider,
         args,
         cols: 100,
         rows: 30,
-        // Restore Michael's prior conversation across an app restart. His session
+        // Restore Dispatcher's prior conversation across an app restart. His session
         // id lives in the hive registry (recorded from his hooks), so the main
         // process attaches `--resume <id>`; a missing transcript falls back to a
         // fresh session. Without this the most important context on the floor —
         // the orchestrator's — was lost on every restart.
         resume: true,
-        hive: { id: GOD_ID, name: 'Michael', provider: godProvider, cwd: config.harnessHome!, isGod: true, role: 'orchestrator (god)' }
+        hive: { id: DISPATCHER_ID, name: 'Dispatcher', provider: dispatcherProvider, cwd: config.harnessHome!, isDispatcher: true, role: 'orchestrator (dispatcher)' }
       });
-      if (cancelled) { godSpawning.current = false; return; }
-      if (!res.ok) { godSpawning.current = false; useStore.getState().setGodStatus('failed'); return; }
-      const god: Agent = {
-        id: GOD_ID,
-        name: 'Michael',
+      if (cancelled) { dispatcherSpawning.current = false; return; }
+      if (!res.ok) { dispatcherSpawning.current = false; useStore.getState().setDispatcherStatus('failed'); return; }
+      const dispatcher: Agent = {
+        id: DISPATCHER_ID,
+        name: 'Dispatcher',
         character: 'michael',
         accent: 'lemon',
-        description: 'god — runs the floor, triages requests, escalates only critical calls to you',
+        description: 'dispatcher — runs the floor, triages requests, escalates only critical calls to you',
         project: 'hive',
         tmuxTarget: '',
         cwd: config.harnessHome!,
@@ -414,44 +414,44 @@ export function useHive(config: HarnessConfig | null): void {
         action: 'running the floor',
         progress: 0,
         currentStation: 'desk',
-        ptyId: GOD_PTY,
+        ptyId: DISPATCHER_PTY,
         command: command.trim(),
-        provider: godProvider,
-        model: godModel,
-        isGod: true,
+        provider: dispatcherProvider,
+        model: dispatcherModel,
+        isDispatcher: true,
         recentTextTs: Date.now()
       };
-      useStore.getState().addAgent(god);
-      useStore.getState().setGodStatus('ready');
+      useStore.getState().addAgent(dispatcher);
+      useStore.getState().setDispatcherStatus('ready');
 
-      // Kick Michael off once his TUI is up. Always re-enable remote control so
+      // Kick Dispatcher off once his TUI is up. Always re-enable remote control so
       // the human can approve permission prompts from their phone (best-effort — a
       // failed/unknown slash command just prints to his terminal and is harmless).
       // Then, ONLY on a genuinely fresh spawn, hand him the orientation prompt —
-      // a RESUMED Michael already has his full context and must not be re-oriented
+      // a RESUMED Dispatcher already has his full context and must not be re-oriented
       // mid-thread (that would reset the floor's situational awareness). Both go
       // through the per-pty submit chain, so they're strictly sequential and can't
       // jam together; the boot-grace window keeps the inbox-wake/drain loops off
-      // Michael until he's settled. The live-PTY branch above skips this entirely.
-      const resumedGod = res.resumed === true;
-      bootGraceUntil.current[GOD_ID] = Date.now() + BOOT_GRACE_MS;
+      // Dispatcher until he's settled. The live-PTY branch above skips this entirely.
+      const resumedDispatcher = res.resumed === true;
+      bootGraceUntil.current[DISPATCHER_ID] = Date.now() + BOOT_GRACE_MS;
       void (async () => {
         try {
-          const remoteCommand = remoteControlCommandForProvider(godProvider, 'Michael');
+          const remoteCommand = remoteControlCommandForProvider(dispatcherProvider, 'Dispatcher');
           if (remoteCommand) {
             // settleMs pauses the chain ~1.5s after /remote-control before the
             // orientation prompt (fresh spawns only) is submitted next.
-            await submitToPty(GOD_PTY, remoteCommand, godProvider, REMOTE_CONTROL_SETTLE_MS);
+            await submitToPty(DISPATCHER_PTY, remoteCommand, dispatcherProvider, REMOTE_CONTROL_SETTLE_MS);
           }
-          if (!cancelled && !resumedGod) {
-            // A type-into-tui god (Crush) can't ride its hive protocol on argv, so the
+          if (!cancelled && !resumedDispatcher) {
+            // A type-into-tui dispatcher (Crush) can't ride its hive protocol on argv, so the
             // main process hands it back as seedPrompt — type it FIRST (identity), then
             // the orientation kick. Serialized via writeChains so they can't jam. (ondev-b)
-            if (res.seedPrompt) await submitToPty(GOD_PTY, res.seedPrompt, godProvider);
-            await submitToPty(GOD_PTY, INITIAL_GOD_PROMPT, godProvider);
+            if (res.seedPrompt) await submitToPty(DISPATCHER_PTY, res.seedPrompt, dispatcherProvider);
+            await submitToPty(DISPATCHER_PTY, INITIAL_DISPATCHER_PROMPT, dispatcherProvider);
           }
         } catch { /* PTY may have died during startup */ }
-        finally { bootGraceUntil.current[GOD_ID] = 0; }
+        finally { bootGraceUntil.current[DISPATCHER_ID] = 0; }
       })();
     }, 1200);
     return () => { cancelled = true; clearTimeout(t); };
@@ -507,7 +507,7 @@ export function useHive(config: HarnessConfig | null): void {
         //   1. it genuinely needs the human (a permission / approval prompt), or
         //   2. the prompt has merely gone idle ("Claude is waiting for your
         //      input") — i.e. the agent answered and has nothing queued.
-        // Only (1) is a real "needs you". Treating (2) as blocked made Michael
+        // Only (1) is a real "needs you". Treating (2) as blocked made Dispatcher
         // march to the door with a red "!" right after finishing, so detect the
         // idle case and let him linger on the floor instead.
         const msg = (e.message ?? '').toLowerCase();
@@ -520,9 +520,9 @@ export function useHive(config: HarnessConfig | null): void {
           || msg.includes('confirm')
           || msg.includes('needs your');
         if (needsHuman && !idleWaiting) {
-          // Only the god agent escalates to the human; sub-agents are autonomous
-          // and read as "waiting" (parked on god, not on you).
-          updateAgent(e.agentId, { status: self.isGod ? 'blocked' : 'waiting' });
+          // Only the dispatcher agent escalates to the human; sub-agents are autonomous
+          // and read as "waiting" (parked on dispatcher, not on you).
+          updateAgent(e.agentId, { status: self.isDispatcher ? 'blocked' : 'waiting' });
         } else {
           // Idle notification — responded, nothing to do. Linger, don't flag.
           updateAgent(e.agentId, { status: 'idle', action: 'idle', carrying: undefined });
@@ -607,7 +607,7 @@ export function useHive(config: HarnessConfig | null): void {
       }
       seenTerminalHandoffs.current.add(msg.id);
       enqueueMessage(
-        GOD_ID,
+        DISPATCHER_ID,
         [
           `Terminal handoff failed for ${msg.to}: ${msg.subject}`,
           '',
@@ -624,7 +624,7 @@ export function useHive(config: HarnessConfig | null): void {
   //     'working' — and BOTH delivery paths (#3 nudge, #4 queue-drain) are idle-gated,
   //     so the agent silently stops draining mail. usePtyParser has a 4s idle drift,
   //     but it's Claude-TUI-tuned AND only runs for the mounted terminal — a
-  //     backgrounded god gets none. This is the floor-wide, provider-agnostic backstop:
+  //     backgrounded dispatcher gets none. This is the floor-wide, provider-agnostic backstop:
   //     it reads each live PTY's lastOutputAt (already tracked in the main process) and
   //     flips any 'working' agent quiet for QUIESCE_IDLE_MS to idle so the nudge can
   //     drain it. Safe because a genuinely-working agent (incl. a long streaming tool)
@@ -688,7 +688,7 @@ export function useHive(config: HarnessConfig | null): void {
           // Without it: mail lands and queues a nudge, the already-awake agent
           // drains the whole inbox in that same turn, and the nudge is typed into
           // an empty inbox afterwards — a wasted turn, and the most expensive one
-          // on the floor when the agent is god.
+          // on the floor when the agent is dispatcher.
           const seen = nudged.current[a.id] ?? (nudged.current[a.id] = new Set());
           const fresh = inbox.filter((m) => m.id && !seen.has(m.id));
           if (fresh.length) {
@@ -718,14 +718,14 @@ export function useHive(config: HarnessConfig | null): void {
   //     protocol back as `seedPrompt`; we TYPE it as the worker's first turn after a
   //     boot-grace (TUI finished painting), ONCE per agent. Routed through the SAME
   //     per-pty submit chain + boot-grace as the inbox-wake nudge so the seed and a
-  //     nudge can never jam onto one line. (god-as-Crush is seeded in its own boot
+  //     nudge can never jam onto one line. (dispatcher-as-Crush is seeded in its own boot
   //     sequence above; this covers workers.) (ondev-b)
   useEffect(() => {
     if (!config?.onboardingComplete) return;
     const iv = setInterval(() => {
       const { agents, updateAgent } = useStore.getState();
       for (const a of agents) {
-        if (!a.ptyId || a.isGod || !a.seedPrompt || seeded.current.has(a.id)) continue;
+        if (!a.ptyId || a.isDispatcher || !a.seedPrompt || seeded.current.has(a.id)) continue;
         seeded.current.add(a.id);
         const ptyId = a.ptyId;
         const seed = a.seedPrompt;
@@ -939,9 +939,9 @@ export function useHive(config: HarnessConfig | null): void {
     return () => { unsub(); if (debounce) clearTimeout(debounce); clearInterval(iv); };
   }, [config?.onboardingComplete]);
 
-  // 5) Pipe inbound Slack messages into Michael's queue. The main-process Slack
+  // 5) Pipe inbound Slack messages into Dispatcher's queue. The main-process Slack
   //    webhook server pushes each verified message here via IPC; enqueueing to
-  //    GOD_ID lands it in Michael's queue exactly as if the user had typed it
+  //    DISPATCHER_ID lands it in Dispatcher's queue exactly as if the user had typed it
   //    into the composer — effect #4 above then drains it to his PTY.
   //    We immediately ack in the triggering thread and stash the thread coords
   //    so the office can post its summary back later.
@@ -959,12 +959,12 @@ export function useHive(config: HarnessConfig | null): void {
       const slack = { channel: msg.channel, thread_ts: msg.thread_ts };
       // `text` (raw user request + any attachment lines) drives the human-facing
       // kanban card title/description. The autonomy preamble — supplied verbatim
-      // by main, the authoritative source — is prepended ONLY to god's working
+      // by main, the authoritative source — is prepended ONLY to dispatcher's working
       // instruction (what gets typed into his PTY), so the board stays readable
-      // while every Slack-origin god-session runs under the autonomy policy. When
-      // main sends no preamble (older build), god just gets the raw text.
+      // while every Slack-origin dispatcher-session runs under the autonomy policy. When
+      // main sends no preamble (older build), dispatcher just gets the raw text.
       const instruction = msg.autonomyPreamble ? `${msg.autonomyPreamble}${text}` : undefined;
-      useStore.getState().enqueueMessage(GOD_ID, text, { slack, instruction });
+      useStore.getState().enqueueMessage(DISPATCHER_ID, text, { slack, instruction });
       // Immediate "queued" acknowledgement in the originating Slack thread.
       void window.cth.slackReply({
         channel: msg.channel,
@@ -1031,7 +1031,7 @@ export function useHive(config: HarnessConfig | null): void {
         ptyId: rec.id,
         command: rec.command,
         provider: rec.provider as Agent['provider'],
-        isGod: false,
+        isDispatcher: false,
         recentTextTs: Date.now()
       };
       useStore.getState().addAgent(agent);
@@ -1175,8 +1175,8 @@ export function useHive(config: HarnessConfig | null): void {
         // a rebuilt one only if it predates the persisted `command` field.
         const command = (a.command ?? '').trim() || buildSpawnCommand(cfg, a.model, provider);
         const [exe, ...args] = tokenizeCommand(command);
-        const hive = a.isGod
-          ? { id: a.id, name: a.name, cwd, provider, isGod: true, role: roleForHiveSpawn(a) }
+        const hive = a.isDispatcher
+          ? { id: a.id, name: a.name, cwd, provider, isDispatcher: true, role: roleForHiveSpawn(a) }
           : a.isAssistant
           ? { id: a.id, name: a.name, cwd, provider, isAssistant: true, role: roleForHiveSpawn(a) }
           : { id: a.id, name: a.name, cwd, provider, role: roleForHiveSpawn(a) };

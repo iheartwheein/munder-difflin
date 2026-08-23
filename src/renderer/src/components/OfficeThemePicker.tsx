@@ -49,24 +49,24 @@ export function OfficeThemePicker({ config }: { config: HarnessConfig }) {
     }
   };
 
-  const nonGodAgents = () =>
-    useStore.getState().agents.filter((a) => !a.isGod && !a.isAssistant);
+  const nonDispatcherAgents = () =>
+    useStore.getState().agents.filter((a) => !a.isDispatcher && !a.isAssistant);
 
   const onSelect = (id: ThemeId) => {
     setNote('');
     if (busy || id === current) return;                 // no-op on the current theme
-    if (nonGodAgents().length === 0) { void applyTheme(id); return; } // god-only → instant
+    if (nonDispatcherAgents().length === 0) { void applyTheme(id); return; } // dispatcher-only → instant
     setPending(id);                                     // workers exist → confirm modal
   };
 
   const applyTheme = async (id: ThemeId) => {
     setBusy(true);
     try {
-      // Tear down every non-god agent through the EXISTING lifecycle (kill PTY →
-      // dispose terminal → archive). god + the prep assistant carry over; god's
+      // Tear down every non-dispatcher agent through the EXISTING lifecycle (kill PTY →
+      // dispose terminal → archive). dispatcher + the prep assistant carry over; dispatcher's
       // PTY is never touched. If a PTY won't die, abort the switch (surface the
       // error, don't persist the new theme) rather than leave a half-switched floor.
-      const victims = nonGodAgents();
+      const victims = nonDispatcherAgents();
       for (const a of victims) {
         if (a.ptyId) {
           await window.cth.killPty(a.ptyId);
@@ -170,7 +170,7 @@ export function OfficeThemePicker({ config }: { config: HarnessConfig }) {
       {pending && pendingMeta && (
         <ThemeSwitchConfirmModal
           label={pendingMeta.label}
-          agents={nonGodAgents()}
+          agents={nonDispatcherAgents()}
           busy={busy}
           onCancel={() => setPending(null)}
           onConfirm={() => void applyTheme(pending)}
@@ -194,7 +194,7 @@ function ThemeSwitchConfirmModal({
 }) {
   const n = agents.length;
   const working = agents.filter((a) => a.status && !['idle', 'success', 'error'].includes(a.status)).length;
-  const godName = useStore.getState().agents.find((a) => a.isGod)?.name ?? 'the orchestrator';
+  const dispatcherName = useStore.getState().agents.find((a) => a.isDispatcher)?.name ?? 'the orchestrator';
 
   return (
     <div
@@ -224,7 +224,7 @@ function ThemeSwitchConfirmModal({
                   STARTS A FRESH CAST
                 </div>
                 <div style={{ fontSize: 15, lineHeight: '22px', color: 'var(--cth-ink-700)' }}>
-                  Your <strong>{n} current agent{n === 1 ? '' : 's'}</strong> will be deleted — their terminals close and any in-progress work stops. Only <strong>{godName}</strong> carries over.
+                  Your <strong>{n} current agent{n === 1 ? '' : 's'}</strong> will be deleted — their terminals close and any in-progress work stops. Only <strong>{dispatcherName}</strong> carries over.
                   {working > 0 && (
                     <span style={{ display: 'block', marginTop: 6, color: 'var(--cth-coral)' }}>
                       ⚠ {working} agent{working === 1 ? ' is' : 's are'} still working.

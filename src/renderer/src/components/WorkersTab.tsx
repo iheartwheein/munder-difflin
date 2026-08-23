@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { PixelButton } from './PixelButton';
 
 /**
- * WORKERS — live god-triggered ephemeral Slack workers (the Phase-1 spawn loop):
+ * WORKERS — live dispatcher-triggered ephemeral Slack workers (the Phase-1 spawn loop):
  * fresh isolated worktree → does a job → replies in-thread → safe teardown. This
  * tab reads main's `liveWorkers` map (via workers:list) so a human can SEE what's
  * running and stop one by hand; it also surfaces worktrees PRESERVED at teardown
@@ -96,7 +96,7 @@ export function WorkersTab() {
           </span>
         </div>
         <p style={{ fontFamily: 'var(--cth-font-ui)', fontSize: 11, color: 'var(--cth-ink-700)', margin: '2px 0 8px' }}>
-          Isolated workers Michael spins up to handle Slack messages — they run to completion, reply in-thread, then tear down.
+          Isolated workers Dispatcher spins up to handle Slack messages — they run to completion, reply in-thread, then tear down.
         </p>
 
         {live.length === 0 ? (

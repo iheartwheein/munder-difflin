@@ -54,7 +54,7 @@ export function SchedulesSection({ onSummary }: { onSummary?: (s: string) => voi
   const [mInterval, setMInterval] = useState<number>(DEFAULT_INTERVAL_MS);
   // null ⇒ the interval above is what runs. Non-null ⇒ days and a time do.
   const [mWeekly, setMWeekly] = useState<WeeklyDraft | null>(null);
-  const [mTo, setMTo] = useState<string>('god');
+  const [mTo, setMTo] = useState<string>('dispatcher');
   const [mBody, setMBody] = useState('');
 
   useEffect(() => {
@@ -100,7 +100,7 @@ export function SchedulesSection({ onSummary }: { onSummary?: (s: string) => voi
   const whenIsUsable = !mWeekly || weeklyIsUsable(mWeekly);
 
   const targetName = (to: string) =>
-    to === 'broadcast' ? 'everyone' : to === 'god' ? 'Michael' : agents.find((a) => a.id === to)?.name ?? to;
+    to === 'broadcast' ? 'everyone' : to === 'dispatcher' ? 'Dispatcher' : agents.find((a) => a.id === to)?.name ?? to;
 
   return (
     <>
@@ -135,8 +135,8 @@ export function SchedulesSection({ onSummary }: { onSummary?: (s: string) => voi
           <Field label="GOES TO">
             <Select value={mTo} onChange={setMTo} style={{ width: '100%' }}>
               <option value="broadcast">everyone</option>
-              <option value="god">Michael</option>
-              {agents.filter((a) => !a.isGod).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              <option value="dispatcher">Dispatcher</option>
+              {agents.filter((a) => !a.isDispatcher).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
           </Field>
           <Field label="WHEN">
@@ -172,7 +172,7 @@ export function SchedulesSection({ onSummary }: { onSummary?: (s: string) => voi
 
 /* ─────────────────────────────── one mission ─────────────────────────────── */
 
-interface RosterAgent { id: string; name: string; isGod?: boolean }
+interface RosterAgent { id: string; name: string; isDispatcher?: boolean }
 
 function MissionRow({ mission, targetName, agents, onPatch, onDelete }: {
   mission: ScheduledMission;
@@ -273,8 +273,8 @@ function MissionRow({ mission, targetName, agents, onPatch, onDelete }: {
           <Field label="GOES TO">
             <Select value={to} onChange={setTo} style={{ width: '100%' }}>
               <option value="broadcast">everyone</option>
-              <option value="god">Michael</option>
-              {agents.filter((a) => !a.isGod).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              <option value="dispatcher">Dispatcher</option>
+              {agents.filter((a) => !a.isDispatcher).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
           </Field>
           <Field label="WHEN">

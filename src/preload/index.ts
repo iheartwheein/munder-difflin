@@ -49,8 +49,8 @@ export interface HiveAgentMeta {
   role?: string;
   capabilities?: string[];
   cwd: string;
-  isGod?: boolean;
-  /** Michael's prep assistant — send-only; enriches prompts and forwards them. */
+  isDispatcher?: boolean;
+  /** Dispatcher's prep assistant — send-only; enriches prompts and forwards them. */
   isAssistant?: boolean;
 }
 
@@ -89,7 +89,7 @@ export interface VoiceMessage {
 }
 
 export interface HiveRegistry {
-  godId: string | null;
+  dispatcherId: string | null;
   /** `archived` agents have had their terminal closed — retained + flagged, not
    *  deleted; only live-PTY agents are 'active'. */
   agents: Record<string, HiveAgentMeta & {
@@ -115,7 +115,7 @@ export interface AgentDirectoryEntry {
   /** Whether `cwd` is an absolute, existing directory (spawn-usable). */
   cwdValid: boolean | null;
   archived: boolean;
-  isGod: boolean;
+  isDispatcher: boolean;
   isAssistant: boolean;
   sessionId: string | null;
   /** Whether the agent has recorded non-trivial memory beyond the seed header. */
@@ -133,7 +133,7 @@ export interface AgentDirectoryEntry {
 }
 
 export interface AgentDirectory {
-  godId: string | null;
+  dispatcherId: string | null;
   agents: AgentDirectoryEntry[];
 }
 
@@ -156,7 +156,7 @@ export interface HiveTask {
   dependsOn: string[];
   priority: number;
   createdAt: string;
-  /** First-class human feedback: god appends {q}, the harness UI fills {a};
+  /** First-class human feedback: dispatcher appends {q}, the harness UI fills {a};
    *  the full history stays on the card. */
   humanQA?: HumanQA[];
   /** Outcome summary used for the Slack done-notification. */
@@ -170,7 +170,7 @@ export interface HiveTask {
 
 /** A message the router just delivered, with its resolved recipient ids. Drives
  *  the envelope-handoff animation on the office floor. `needsHuman` is set when
- *  the sender aimed at "human" (now routed to the god proxy) — cosmetic tint
+ *  the sender aimed at "human" (now routed to the dispatcher proxy) — cosmetic tint
  *  only; there is no approval queue. */
 export interface HiveRouteEvent {
   id: string;
@@ -265,10 +265,10 @@ export interface HarnessConfig {
   autoMode: boolean;
   defaultCommand: string;
   defaultModel?: string;
-  /** Which provider+model powers the GOD orchestrator ("Michael"). Default
+  /** Which provider+model powers the dispatcher orchestrator ("Dispatcher"). Default
    *  'claude' / 'claude-opus-4-8'. Mirrors src/main/config.ts. */
-  godProvider?: AgentProvider;
-  godModel?: string;
+  dispatcherProvider?: AgentProvider;
+  dispatcherModel?: string;
   /** Per-server consent for the default MCP bundle, keyed by catalog id. Mirrors
    *  src/main/config.ts. */
   mcpDefaults?: { [id: string]: { enabled: boolean } };
@@ -300,12 +300,12 @@ export interface HarnessConfig {
   freeflowEnabled?: boolean;
   groqApiKey?: string;
   freeflowModel?: string;
-  /** Realtime Michael voice loop — true ONLY while a session holds the mic
+  /** Realtime Dispatcher voice loop — true ONLY while a session holds the mic
    *  (renderer session sets it at start()/stop()); the main mic permission gate
    *  reads it. Default off. */
   realtimeVoiceEnabled?: boolean;
   /** Realtime voice idle auto-disconnect (ms); default 180000 (3 min), 0 = never.
-   *  Tuned in Settings → Realtime Michael; the cost cap stays the runaway guard. */
+   *  Tuned in Settings → Realtime Dispatcher; the cost cap stays the runaway guard. */
   realtimeIdleDisconnectMs?: number;
   costCapUsd?: number;
   costCapTokens?: number;
@@ -537,7 +537,7 @@ export interface CIRun {
   url: string;
 }
 
-/** One live god-triggered ephemeral worker, as shown in the Workers tab. */
+/** One live dispatcher-triggered ephemeral worker, as shown in the Workers tab. */
 export interface WorkerSnapshot {
   workerId: string;
   reqId: string;
@@ -743,7 +743,7 @@ const api = {
   hiveRenameAgent: (id: string, name: string): Promise<{ ok: boolean; name?: string; error?: string }> =>
     ipcRenderer.invoke('hive:renameAgent', id, name),
   /** Put an agent on hold (the human has them 1:1) or take it off. Held agents
-   *  keep running; Michael is told to stop routing work to them. */
+   *  keep running; Dispatcher is told to stop routing work to them. */
   hiveSetAgentHold: (id: string, hold: boolean): Promise<{ ok: boolean; onHold?: boolean; error?: string }> =>
     ipcRenderer.invoke('hive:setAgentHold', id, hold),
   hiveBoard: (): Promise<string> => ipcRenderer.invoke('hive:board'),
@@ -753,12 +753,12 @@ const api = {
   hiveInbox: (id: string): Promise<HiveMessage[]> => ipcRenderer.invoke('hive:inbox', id),
   /** Voice read-layer: recent message CONTENT (inbox/outbox bodies), REDACTED in
    *  main. Pass { id } for one message, { agentId } to scope to one mailbox, or
-   *  {} for the whole floor. Backs Realtime Michael's get_messages. The renderer
+   *  {} for the whole floor. Backs Realtime Dispatcher's get_messages. The renderer
    *  never sees a raw body or a secret — stripping happens main-side. */
   hiveMessages: (opts?: { agentId?: string; id?: string; limit?: number; includeArchived?: boolean }): Promise<VoiceMessage[]> =>
     ipcRenderer.invoke('hive:messages', opts ?? {}),
   /** Consolidated per-agent directory (registry + telemetry + context), incl.
-   *  archived agents. Backs Realtime Michael's get_agent_detail / list_agents. */
+   *  archived agents. Backs Realtime Dispatcher's get_agent_detail / list_agents. */
   hiveAgentDirectory: (): Promise<AgentDirectory> => ipcRenderer.invoke('hive:agentDirectory'),
 
   // ─── Ephemeral workers (P4 — Slack-triggered isolated workers) ───────────
@@ -956,9 +956,9 @@ const api = {
   newFloor: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('window:newFloor'),
 
   // ─── Closing time (graceful shutdown via the hive) ─────────────────────────
-  /** Start the closing-time protocol: the god broadcasts shutdown, every worker
-   *  saves its memory and ACKs, the god concludes — then the app quits itself.
-   *  Resolves with ok:false (+ error) when no god agent is running. */
+  /** Start the closing-time protocol: the dispatcher broadcasts shutdown, every worker
+   *  saves its memory and ACKs, the dispatcher concludes — then the app quits itself.
+   *  Resolves with ok:false (+ error) when no dispatcher agent is running. */
   startClosingTime: (): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('app:startClosingTime'),
   /** Abort an in-progress closing time and tell the floor to resume work. */
@@ -1113,7 +1113,7 @@ const api = {
   hiveSetArchived: (id: string, archived: boolean): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('hive:setArchived', id, archived),
 
-  // ─── Slack integration (Slack message → Michael's queue) ─────────────────────
+  // ─── Slack integration (Slack message → Dispatcher's queue) ─────────────────────
   /** Register a listener for inbound Slack messages; returns an unsubscribe fn.
    *  The message carries the thread coordinates needed to reply in-thread. */
   onSlackMessage: (cb: (msg: { text: string; channel: string; ts: string; thread_ts: string; autonomyPreamble?: string; files?: { path: string; name: string; mimetype: string }[] }) => void): (() => void) => {
@@ -1214,7 +1214,7 @@ const api = {
   /** The whole ledger, newest first (both directions, both sources). */
   listTriggerHistory: (): Promise<TriggerHistoryEntry[]> =>
     ipcRenderer.invoke('triggerHistory:list'),
-  /** Answer a held message. 'approved' RELEASES it to the hive (card + god
+  /** Answer a held message. 'approved' RELEASES it to the hive (card + dispatcher
    *  request, the same path an auto-allowed message takes); 'rejected' only flips
    *  the verdict. Deciding an already-decided entry is a no-op, never a second
    *  dispatch. Resolves to the updated row, or null when the id is gone. */
@@ -1272,7 +1272,7 @@ const api = {
     ipcRenderer.invoke('providerKey:has', backend),
   providerKeyClear: (backend: string): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('providerKey:clear', backend),
-  // Realtime Michael (voice orchestrator) — MAIN mints a short-lived EPHEMERAL token
+  // Realtime Dispatcher (voice orchestrator) — MAIN mints a short-lived EPHEMERAL token
   // from the BYOK OpenAI key; the real key NEVER crosses IPC. `realtimeHasOpenAiKey`
   // is a presence boolean only (gates the voice toggle, like providerKeyHas).
   realtimeHasOpenAiKey: (): Promise<boolean> =>
@@ -1284,7 +1284,7 @@ const api = {
     | { ok: false; error: string; code?: string }
   > => ipcRenderer.invoke('realtime:mintToken', req ?? {}),
   // rt-5 voice ACTIONS — the renderer holds NO policy; main (realtimeActions.ts) owns
-  // the tiering, two-step verbal confirm, hard allowlist, and michael-voice
+  // the tiering, two-step verbal confirm, hard allowlist, and dispatcher-voice
   // attribution. These just forward {verb,...args} and speak back `spoken`.
   realtimeAction: (
     payload: { verb: string } & Record<string, unknown>
@@ -1297,7 +1297,7 @@ const api = {
   realtimeActionCancel: (): Promise<{ ok: boolean; spoken: string; needsConfirm?: boolean }> =>
     ipcRenderer.invoke('realtime:action:cancel'),
   // rt-12 completion seam — a voice-dispatched task finished. `summary` is the
-  // human-speakable line Michael relays; the rest is context for a toast/log.
+  // human-speakable line Dispatcher relays; the rest is context for a toast/log.
   onRealtimeCompletion: (
     cb: (evt: { correlationId: string; kind: string; targetAgentId: string; taskId?: string; summary: string; completedAt: number; objective?: string }) => void
   ): (() => void) => {

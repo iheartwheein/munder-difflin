@@ -51,7 +51,7 @@ const TABLE: readonly string[] = [
   'did you see the standup notes?',
   'pretending to read my notes',
   'I needed this break, honestly',
-  'do NOT tell Michael I’m in here',
+  'do NOT tell Dispatcher I’m in here',
 ];
 
 const SPOT_POOL: Record<BreakSpot, readonly string[]> = {
@@ -187,9 +187,9 @@ const TWSS_EXCHANGES: readonly Exchange[] = [
   ['I can hold it a really long time.', 'that’s what she said.', 'my breath!', 'still.'],
   ['why is it taking so long?', 'that’s what she said.', 'I hate you.', 'then why set me up?'],
   ['I can’t do it with people watching.', 'that’s what she said.', 'the presentation!', 'sure.'],
-  ['it’s deeper than it looks.', 'that’s what she said.', 'the pothole, Michael!', 'doesn’t matter.'],
-  ['so much longer than last time.', 'that’s what she said.', 'the report, Michael.', 'right, right.'],
-  ['oh my god, it went on FOREVER.', 'that’s what she said.', 'the Twilight movie!', 'classic.'],
+  ['it’s deeper than it looks.', 'that’s what she said.', 'the pothole, Dispatcher!', 'doesn’t matter.'],
+  ['so much longer than last time.', 'that’s what she said.', 'the report, Dispatcher.', 'right, right.'],
+  ['oh my dispatcher, it went on FOREVER.', 'that’s what she said.', 'the Twilight movie!', 'classic.'],
   ['can’t believe how thick this is.', 'that’s what she said.', 'the folder. *stares*'],
   ['I fit all THAT in one day?', 'that’s what she said.', 'that’s actually what I said!', 'meta.'],
   ['I went at it hard this morning.', 'that’s what she said.', 'at the gym!', 'irrelevant.'],
@@ -201,7 +201,7 @@ const TWSS_EXCHANGES: readonly Exchange[] = [
   ['*to no one* that’s what she said.', 'nobody said anything.', 'just thinking about earlier.'],
   ['*on the phone* that’s what she said.', 'who was that?', 'my mother. about a sandwich.'],
   ['too hot in here! that’s what she said.', 'you said both parts.', 'I contain multitudes.'],
-  ['*at the TV* that’s what she said.', 'you’re alone, Michael.', 'she doesn’t know that.'],
+  ['*at the TV* that’s what she said.', 'you’re alone, Dispatcher.', 'she doesn’t know that.'],
   ['you need to be more professional.', 'that’s what she said.', 'I am she.', '...that’s what she said.'],
   ['stop. just stop. every time—', 'that’s what she said.', '*leaves the room*', '*whispers* that’s what she said.'],
   ['as you can see, it’s going up.', 'that’s what she said.', '*everyone groans*', 'set that one up myself.'],

@@ -14,7 +14,7 @@ coordinates a whole office of agents on your own machine.
 Wraps [Claude Code](https://claude.com/claude-code), Antigravity (Gemini), OpenAI Codex,
 **xAI Grok**, **Kimi Code**, **Gemini CLI**, **Qwen**, **OpenCode**, **Crush**,
 **pi.dev**, **GitHub Copilot CLI**, and **Cursor** — with bring-your-own keys and local LLMs.
-Agents that message, route, and remember, coordinated by **your clone** (Michael) and
+Agents that message, route, and remember, coordinated by **your clone** (Dispatcher) and
 visualized as avatars at work on a shared office floor.
 
 <p>
@@ -50,7 +50,7 @@ visualized as avatars at work on a shared office floor.
 > Munder Difflin takes the terminal-agent CLIs you already run — `claude`, `agy`, `codex`, `grok`,
 > `kimi`, `qwen`, `opencode`, `crush`, `pi`, and `copilot` — and turns them
 > into a self-coordinating team: each agent gets long-term memory, a mailbox, and a desk on a 2D
-> office floor — and **your clone** (Michael) routes work between them while you watch. He's the
+> office floor — and **your clone** (Dispatcher) routes work between them while you watch. He's the
 > boss of the floor; you're still the boss of him.
 
 ## Contents
@@ -71,7 +71,7 @@ visualized as avatars at work on a shared office floor.
 ## What it is
 
 Munder Difflin is a desktop app that wraps **real terminal-agent CLIs** as fully-capable agents,
-wires them into a **hive mind**, and puts **your clone** in charge — Michael, the one agent *you*
+wires them into a **hive mind**, and puts **your clone** in charge — Dispatcher, the one agent *you*
 talk to in order to get things done. Under the hood it runs the **fastest memory layer in the
 world** so every agent remembers what it learns and recalls it instantly.
 
@@ -80,7 +80,7 @@ world** so every agent remembers what it learns and recalls it instantly.
 - **Every agent is an avatar.** Sessions appear as characters on a Pixi.js office floor — they walk
   to stations as they work, and envelopes fly desk-to-desk when they message each other.
 - **The hive coordinates them.** Agents read their memory and drain a mailbox; the router moves
-  messages between inboxes; the GOD agent adjudicates, assigns, and escalates only when it needs you.
+  messages between inboxes; the dispatcher agent adjudicates, assigns, and escalates only when it needs you.
 - **Memory that's instant.** A markdown-first memory layer with a semantic recall index means agents
   remember across sessions and recall in milliseconds.
 
@@ -88,8 +88,8 @@ world** so every agent remembers what it learns and recalls it instantly.
 
 ```
             you ── talk to ──►  ┌─────────────┐
-                                │  GOD agent  │  orchestrator / supervisor
-                                │ (Michael's  │  roster · routing · adjudication
+                                │  dispatcher agent  │  orchestrator / supervisor
+                                │ (Dispatcher's  │  roster · routing · adjudication
                                 │   office)   │  blackboard · task ledger
                                 └──────┬──────┘
                                        │ assigns · routes · escalates
@@ -108,7 +108,7 @@ world** so every agent remembers what it learns and recalls it instantly.
 2. **Agents collaborate through the hive** — a local git repo of plain files. They write to their own
    `outbox/`; the harness's router delivers into recipients' `inbox/`. No agent ever touches git
    (single-committer design avoids `index.lock` corruption).
-3. **The GOD agent runs the floor** — it reads every request, resolves routine ones itself (keeping
+3. **The dispatcher agent runs the floor** — it reads every request, resolves routine ones itself (keeping
    the system fully autonomous), and only escalates *critical* items (spend, destructive ops, scope
    changes) into an approvals queue you act on.
 4. **Everything is visible** — you watch avatars move, envelopes fly, and the live terminal stream;
@@ -122,7 +122,7 @@ terminal/event plane, and [`DESIGN.md`](./DESIGN.md) for the visual system.
 **The floor**
 - **Every terminal is a real agent.** Claude Code, Antigravity (Gemini), OpenAI Codex, xAI Grok, Kimi Code, Gemini CLI, Qwen, OpenCode, Crush, pi.dev, GitHub Copilot CLI, Cursor, or a custom command — each in its own `node-pty` PTY, rendered with xterm.js.
 - **Every agent is an avatar.** A Pixi.js office floor where agents walk to stations, envelopes fly desk to desk, and avatar state reflects real work.
-- **A GOD orchestrator you talk to.** It routes tasks, adjudicates traffic, and escalates only what needs a human. Or press **Talk** and run the floor by voice.
+- **A dispatcher orchestrator you talk to.** It routes tasks, adjudicates traffic, and escalates only what needs a human. Or press **Talk** and run the floor by voice.
 - **Per-agent git worktrees.** Optional isolation so parallel agents never collide on branches.
 
 **Memory & coordination**
@@ -141,11 +141,11 @@ terminal/event plane, and [`DESIGN.md`](./DESIGN.md) for the visual system.
 - **Built-in Monaco IDE** — file tree, editor tabs, save, plus CHANGES · HISTORY · COMPARE git rails with commit graph, diffs, branch compare, and guarded checkout. All fs/git access brokered through main.
 
 **Getting work in and out**
-- **Slack & webhooks** — message a channel or POST a webhook; Michael can spawn an ephemeral worker, reply in-thread, and tear it down.
+- **Slack & webhooks** — message a channel or POST a webhook; Dispatcher can spawn an ephemeral worker, reply in-thread, and tear it down.
 - **Shareable hires + Agent Gallery** — import a role from a `munderdifflin://hire` link; import only pre-fills the form, a human still spawns it. Browse roles at the [Agent Gallery](https://munderdiffl.in/hires/).
 - **BYOK keys + local LLMs** — per-provider keys in a write-only secret broker, plus Ollama / LM Studio / vLLM base URLs. Guides: [open models](https://munderdiffl.in/blog/run-munder-difflin-on-open-models/) · [Mac Mini](https://munderdiffl.in/blog/run-munder-difflin-on-a-mac-mini/).
 - **Updates in one click** — the title-bar badge fetches the build for your machine and tells you how to install it, and it reads `latest` once a check confirms you are current. The first run afterwards opens that release's notes as a designed page rather than a version number. Background auto-update stays in Settings.
-- **Prerequisites** — one Settings page showing which supporting tools (uv, git, Node, MemPalace, each agent CLI) you have, what each is for, and a button that asks Michael to install what is missing.
+- **Prerequisites** — one Settings page showing which supporting tools (uv, git, Node, MemPalace, each agent CLI) you have, what each is for, and a button that asks Dispatcher to install what is missing.
 
 > [!NOTE]
 > **Status: v0.4.5, the release that fixes three things you trusted and were quietly wrong.**
@@ -195,7 +195,7 @@ npm run dev        # launches the Electron app with hot reload
 ```
 
 On first launch you'll go through the onboarding wizard, then land on the floor. Use **Add agent** to
-spawn your first session — the GOD agent seats itself in Michael's office automatically.
+spawn your first session — the dispatcher agent seats itself in Dispatcher's office automatically.
 
 ### Other scripts
 
@@ -225,7 +225,7 @@ Two data planes feed one renderer:
        ┌──────┴──────────┐        ┌──────┴─────────────┐
        │  Event Plane    │        │  Terminal Plane    │
        │  hooks / hive   │        │  node-pty PTYs     │
-       │  router + GOD   │        │  + fs + git        │
+       │  router + dispatcher   │        │  + fs + git        │
        └────────▲────────┘        └──────▲─────────────┘
                 │ hook payloads          │ stdin / stdout
                 └─────────┬──────────────┘
@@ -241,7 +241,7 @@ Two data planes feed one renderer:
 - **Hive / event plane.** `hive.ts` is the on-disk multi-agent layer; `hooks.ts` runs the hook
   server that provider bridges POST lifecycle payloads to (`cth-hook` for Claude Code, `agy-hook`
   for Antigravity). `memory.ts` wraps the semantic memory CLI. The router delivers messages, drains
-  provider outboxes, the GOD agent adjudicates, and idle/inbox wakeups keep workers draining mail.
+  provider outboxes, the dispatcher agent adjudicates, and idle/inbox wakeups keep workers draining mail.
 
 ## Project structure
 
@@ -268,7 +268,7 @@ src/
     App.tsx                  top-level layout + wiring
     design/                  tokens.css / tokens.ts / global.css (design source of truth)
     components/              PixelPanel, AgentDetailPanel, CommandBar, ApprovalsPanel, MemoryPanel, …
-    CommandCenterPanel,      Michael's control surface (Terminal/Floor/Memory/Activity/Tasks/Triggers/Handbook tabs)
+    CommandCenterPanel,      Dispatcher's control surface (Terminal/Floor/Memory/Activity/Tasks/Triggers/Handbook tabs)
     ToolWaterfall,           per-agent tool-span waterfall for the observability view
     TasksKanban,             dependency-aware kanban board (Tasks tab)
     ThreadsPanel,            hive message conversation viewer (Messages tab)
@@ -305,7 +305,7 @@ Full history in [`CHANGELOG.md`](./CHANGELOG.md).
 
 Next up:
 
-- [ ] **More chat integrations** — Telegram and richer chat bridges that pipe a channel into Michael's queue and route replies back out.
+- [ ] **More chat integrations** — Telegram and richer chat bridges that pipe a channel into Dispatcher's queue and route replies back out.
 - [ ] **More engines & integration templates** — keep growing the engine roster and the integrations registry.
 - [ ] **Fuller avatar coverage** — drive the remaining station visits and tool-bubbles entirely from real hook events.
 - [ ] **Durable layout & command history** — extend persistence to agent layout and per-session history.

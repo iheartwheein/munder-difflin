@@ -7,7 +7,7 @@ import { type HiveTask, type HumanQA, openQuestion, waitsOnHuman } from './Tasks
 /**
  * ASK ME — first-class human feedback through the task system.
  *
- * Tasks the god can only move with the human's input sit here. An entry isn't
+ * Tasks the dispatcher can only move with the human's input sit here. An entry isn't
  * necessarily a question — it can be a TO-DO only the human can perform
  * (create an account, approve a purchase, provide credentials, test on a real
  * device). Each card shows the open ask, a place to respond (an answer, or a
@@ -18,7 +18,7 @@ import { type HiveTask, type HumanQA, openQuestion, waitsOnHuman } from './Tasks
  * Sending an answer does two things:
  *   1. writes it into the card's humanQA entry in hive/tasks.json (the
  *      decision is documented ON the task, forever), and
- *   2. mails the god so it picks the answer up, unblocks the card, and the
+ *   2. mails the dispatcher so it picks the answer up, unblocks the card, and the
  *      work continues — no separate HumanQuestion.md side-channel anymore.
  */
 
@@ -72,9 +72,9 @@ export function AskMeTab() {
    *
    * Re-reads tasks.json first rather than writing this view's 5s-old snapshot,
    * because `hive:writeTasks` treats the incoming array as the card MEMBERSHIP:
-   * writing our snapshot back would delete any card the god added since the last
+   * writing our snapshot back would delete any card the dispatcher added since the last
    * poll. Re-locating the open question by its text also means an answer can
-   * never land on a different question the god swapped in underneath us — in
+   * never land on a different question the dispatcher swapped in underneath us — in
    * that case nothing is written and the draft is kept.
    */
 
@@ -100,9 +100,9 @@ export function AskMeTab() {
         : { ok: false };
       if (!result.ok) throw new Error('task changed before answer could be saved');
       setTasks(next);
-      // 2) Tell the god, so the card gets unblocked and work continues.
+      // 2) Tell the dispatcher, so the card gets unblocked and work continues.
       await window.cth.hiveSend({
-        to: 'god',
+        to: 'dispatcher',
         act: 'inform',
         subject: `HUMAN ANSWER on task "${task.title}"`,
         body: [
@@ -121,7 +121,7 @@ export function AskMeTab() {
   // open humanQA entry `dismissedAt` (no fabricated answer) so openQuestion()
   // stops returning it and the card leaves this view — the question itself stays
   // on the card, so the Q&A history is never dropped (protocol). The task stays
-  // blocked on the kanban; the god can re-ask by appending a fresh humanQA entry.
+  // blocked on the kanban; the dispatcher can re-ask by appending a fresh humanQA entry.
   const dismiss = async (task: HiveTask) => {
     const open = openQuestion(task);
     if (!open || sending === task.id) return;
