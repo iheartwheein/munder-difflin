@@ -21,7 +21,9 @@ const { projectDir } = loadTs('src/main/transcript.ts');
 function withHome(run) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-transcript-'));
   const prev = process.env.HOME;
+  const prevUserProfile = process.env.USERPROFILE;
   process.env.HOME = home;
+  process.env.USERPROFILE = home;
   try {
     return run(home, (key) => {
       const dir = path.join(home, '.claude/projects', key);
@@ -31,6 +33,8 @@ function withHome(run) {
   } finally {
     if (prev === undefined) delete process.env.HOME;
     else process.env.HOME = prev;
+    if (prevUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = prevUserProfile;
     fs.rmSync(home, { recursive: true, force: true });
   }
 }
@@ -93,7 +97,9 @@ test('the dotted legacy twin loses to the dotted current spelling', () => {
 test('a legacy-only install still resolves, so old transcripts stay readable', () => {
   withHome((_home, mkProject) => {
     const legacy = mkProject('Users-me-app');
-    assert.equal(projectDir('/Users/me/app'), legacy);
+    assert.equal(projectDir('/Users/me/app'), process.platform === 'win32'
+      ? path.join(path.dirname(legacy), '-Users-me-app')
+      : legacy);
   });
 });
 
@@ -103,7 +109,9 @@ test('a legacy-only install with dots resolves to its undashed twin', () => {
     // it from the new key by stripping the leading dash would look for
     // 'Users-me-MDv0-3-0' and find nothing.
     const legacy = mkProject('Users-me-MDv0.3.0');
-    assert.equal(projectDir('/Users/me/MDv0.3.0'), legacy);
+    assert.equal(projectDir('/Users/me/MDv0.3.0'), process.platform === 'win32'
+      ? path.join(path.dirname(legacy), '-Users-me-MDv0-3-0')
+      : legacy);
   });
 });
 

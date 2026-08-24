@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 export const CODEX_REMOTE_SOCKET_RELATIVE =
   'app-server-control/app-server-control.sock';
@@ -39,7 +39,7 @@ export function codexRemoteSocketFits(shortHome: string): boolean {
 }
 
 export function codexRemoteEndpoint(shortHome: string): string {
-  return `unix://${join(shortHome, CODEX_REMOTE_SOCKET_RELATIVE)}`;
+  return `unix://${posix.join(shortHome.replaceAll('\\', '/'), CODEX_REMOTE_SOCKET_RELATIVE)}`;
 }
 
 /** Global options must precede `resume`, so prepend the endpoint in all cases. */
